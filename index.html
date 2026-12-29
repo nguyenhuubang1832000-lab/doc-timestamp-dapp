@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocTimestamp — Đóng dấu Thời gian & Bảo vệ Quyền Tác giả trên Blockchain</title>
+  <meta name="description" content="Hệ thống đóng dấu thời gian (Timestamp) bảo vệ quyền tác giả và chống đạo văn tài liệu trên nền tảng Ethereum Blockchain.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(15, 23, 42, 0.78);
+      --surface-hover: rgba(30, 41, 59, 0.85);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-active: rgba(56, 189, 248, 0.45);
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #38bdf8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --input-bg: rgba(15, 23, 42, 0.9);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(59, 130, 246, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.14), transparent 35%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+      padding: 20px 16px 48px;
+    }
+
+    .container { max-width: 940px; margin: 0 auto; }
+
+    /* Top Nav */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      backdrop-filter: blur(16px);
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+      box-shadow: 0 0 18px rgba(59, 130, 246, 0.4);
+    }
+
+    .wallet-area { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 26px; }
+    .hero h1 {
+      font-size: clamp(1.75rem, 3.6vw, 2.45rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .hero p {
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 650px;
+      margin: 0 auto;
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 680px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      backdrop-filter: blur(12px);
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-size: 1.05rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--text); }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--primary), #0284c7);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Cards & Forms */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      backdrop-filter: blur(16px);
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 1.12rem; font-weight: 700; margin-bottom: 6px; }
+    .card .desc { font-size: 0.86rem; color: var(--muted); margin-bottom: 16px; }
+
+    .dropzone {
+      border: 2px dashed rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 26px 16px;
+      text-align: center;
+      background: rgba(14, 165, 233, 0.05);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 16px;
+    }
+    .dropzone:hover, .dropzone.drag {
+      border-color: var(--accent);
+      background: rgba(14, 165, 233, 0.12);
+    }
+    .dropzone input { display: none; }
+    .dropzone .dz-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 4px; }
+    .dropzone .dz-sub { font-size: 0.8rem; color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .field input, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input.mono { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn:hover { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn-block { width: 100%; padding: 12px; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: rgba(255,255,255,0.06); }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-success { background: var(--success); }
+    .btn-success:hover { background: #059669; }
+    .btn-sm { padding: 7px 12px; font-size: 0.82rem; border-radius: 999px; }
+
+    /* Alerts & Result */
+    .alert {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      word-break: break-word;
+    }
+    .alert.show { display: block; }
+    .alert.info { background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #bfdbfe; }
+    .alert.ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #a7f3d0; }
+    .alert.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fecaca; }
+    .alert a { color: #7dd3fc; }
+
+    .result-box {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(148,163,184,0.1); }
+    .kv:last-child { border-bottom: none; }
+    .kv span:first-child { color: var(--muted); white-space: nowrap; }
+    .kv span:last-child { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; text-align: right; word-break: break-all; }
+
+    .badge-status {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .badge-valid { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge-revoked { background: rgba(239,68,68,0.2); color: #f87171; }
+
+    .hash-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .hash-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: rgba(2,6,23,0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      word-break: break-all;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar">
+      <div class="brand">
+        <div class="brand-icon">⛓</div>
+        <span>DocTimestamp DApp</span>
+      </div>
+      <div class="wallet-area">
+        <span class="pill" id="netPill"><span class="dot" id="netDot"></span><span id="netText">Chưa kết nối</span></span>
+        <button class="btn btn-sm" id="connectBtn">Kết nối MetaMask</button>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <h1>Đóng dấu Thời gian Tài liệu trên Blockchain</h1>
+      <p>Chứng thực thời điểm tồn tại &amp; bảo vệ quyền tác giả bằng mã băm SHA-256 tính ngay tại trình duyệt — file gốc không bao giờ rời khỏi máy của bạn.</p>
+    </header>
+
+    <section class="stats">
+      <div class="stat">
+        <div class="stat-label">Tổng tài liệu</div>
+        <div class="stat-val" id="statTotal">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Phí đăng ký</div>
+        <div class="stat-val" id="statFee">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Vai trò ví</div>
+        <div class="stat-val" id="statRole">Khách</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Hợp đồng</div>
+        <div class="stat-val" id="statAddr">Chưa cấu hình</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="register">1. Đăng ký &amp; Cập nhật</button>
+      <button class="tab-btn" data-tab="verify">2. Tra cứu &amp; Xác thực</button>
+      <button class="tab-btn" data-tab="manage">3. Quản trị &amp; Cấu hình</button>
+    </div>
+
+    <!-- TAB 1: REGISTER -->
+    <section class="panel active" id="panel-register">
+      <div class="card">
+        <h2>Đăng ký đóng dấu thời gian mới</h2>
+        <p class="desc">Chọn tài liệu để tự động tính mã băm SHA-256 (client-side), sau đó ký giao dịch để lưu mốc thời gian bất biến lên Blockchain.</p>
+
+        <label class="dropzone" id="regDrop">
+          <input type="file" id="regFile">
+          <div class="dz-title" id="regFileLabel">📄 Kéo thả file vào đây hoặc nhấn để chọn</div>
+          <div class="dz-sub">Hỗ trợ PDF, Word, ảnh, dữ liệu… File gốc không được tải lên server</div>
+        </label>
+
+        <div class="field">
+          <label>Mã băm tài liệu (SHA-256 / bytes32)</label>
+          <input type="text" id="regHash" class="mono" placeholder="0x... (tự điền khi chọn file hoặc nhập tay)">
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>Tiêu đề tài liệu *</label>
+            <input type="text" id="regTitle" placeholder="VD: Báo cáo đồ án Blockchain 2026">
+          </div>
+          <div class="field">
+            <label>Tác giả *</label>
+            <input type="text" id="regAuthors" placeholder="VD: Nguyễn Hữu Bằng">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Đường dẫn siêu dữ liệu (Off-chain metadataURI / IPFS / DOI)</label>
+          <input type="text" id="regMeta" placeholder="VD: ipfs://Qm... hoặc https://...">
+        </div>
+
+        <button class="btn btn-block" id="btnRegister">Ký số &amp; Đăng ký Timestamp</button>
+        <div class="alert" id="regAlert"></div>
+      </div>
+
+      <div class="card">
+        <h2>Cập nhật Metadata (Chỉ chủ sở hữu tài liệu)</h2>
+        <p class="desc">Cập nhật đường dẫn IPFS/DOI cho tài liệu chưa bị thu hồi (`updateMetadataURI`).</p>
+        <div class="grid-2">
+          <div class="field">
+            <label>Mã băm tài liệu</label>
+            <input type="text" id="updHash" class="mono" placeholder="0x...">
+          </div>
+          <div class="field">
+            <label>Metadata URI mới</label>
+            <input type="text" id="updMeta" placeholder="ipfs://... hoặc https://...">
+          </div>
+        </div>
+        <button class="btn btn-success" id="btnUpdateMeta">Cập nhật Metadata</button>
+        <div class="alert" id="updAlert"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VERIFY -->
+    <section class="panel" id="panel-verify">
+      <div class="card">
+        <h2>Xác thực tài liệu theo File hoặc Mã băm (ID)</h2>
+        <p class="desc">Tra cứu miễn phí gas để kiểm tra tài liệu đã được đóng dấu thời gian chưa, ai sở hữu và có bị thu hồi không.</p>
+
+        <label class="dropzone" id="verDrop">
+          <input type="file" id="verFile">
+          <div class="dz-title" id="verFileLabel">🔍 Chọn file cần kiểm chứng</div>
+          <div class="dz-sub">So khớp mã băm SHA-256 trực tiếp với dữ liệu trên chuỗi</div>
+        </label>
+
+        <div class="field">
+          <label>Mã băm cần tra cứu</label>
+          <input type="text" id="verHash" class="mono" placeholder="0x...">
+        </div>
+
+        <button class="btn btn-block" id="btnVerify">Tra cứu trên Blockchain</button>
+        <div class="alert" id="verAlert"></div>
+        <div id="verResult"></div>
+      </div>
+
+      <div class="card">
+        <h2>Tra cứu danh sách theo Địa chỉ ví (Address)</h2>
+        <p class="desc">Xem toàn bộ mã băm tài liệu đã được đăng ký bởi một địa chỉ ví bất kỳ (`getDocumentsByOwner`).</p>
+        <div class="field">
+          <label>Địa chỉ ví tác giả</label>
+          <input type="text" id="ownerLookup" class="mono" placeholder="0x... (mặc định là ví đang kết nối)">
+        </div>
+        <button class="btn btn-outline" id="btnLookupOwner">Lấy danh sách tài liệu</button>
+        <div id="ownerListResult"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MANAGE -->
+    <section class="panel" id="panel-manage">
+      <div class="card">
+        <h2>Cấu hình địa chỉ Smart Contract</h2>
+        <p class="desc">Dán địa chỉ hợp đồng <code>DocTimestampRegistry</code> sau khi deploy trên Remix (Sepolia Testnet). Giá trị được lưu trên trình duyệt của bạn.</p>
+        <div class="field">
+          <label>Contract Address</label>
+          <input type="text" id="contractAddressInput" class="mono" placeholder="0x...">
+        </div>
+        <button class="btn" id="btnSaveContract">Lưu &amp; Tải trạng thái hợp đồng</button>
+        <div class="alert" id="cfgAlert"></div>
+      </div>
+
+      <div class="card">
+        <h2>Bảng quản trị (Chỉ Admin / Owner)</h2>
+        <p class="desc">Thu hồi hiệu lực tài liệu vi phạm (`revokeRecord`), thay đổi phí (`setFee`) hoặc rút quỹ (`withdrawFees`).</p>
+        <div class="grid-2">
+          <div class="field">
+            <label>Mã băm cần thu hồi</label>
+            <input type="text" id="revHash" class="mono" placeholder="0x...">
+          </div>
+          <div class="field">
+            <label>Lý do thu hồi</label>
+            <input type="text" id="revReason" placeholder="VD: Phát hiện đạo văn / sai sót">
+          </div>
+        </div>
+        <button class="btn btn-danger" id="btnRevoke">Thu hồi tài liệu</button>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;">
+
+        <div class="grid-2">
+          <div class="field">
+            <label>Phí đăng ký mới (ETH, tối đa 0.05)</label>
+            <input type="text" id="newFeeInput" placeholder="VD: 0.001">
+            <button class="btn btn-outline" style="margin-top:8px;" id="btnSetFee">Cập nhật phí</button>
+          </div>
+          <div class="field">
+            <label>Địa chỉ ví nhận rút quỹ</label>
+            <input type="text" id="withdrawTo" class="mono" placeholder="0x...">
+            <button class="btn btn-outline" style="margin-top:8px;" id="btnWithdraw">Rút toàn bộ quỹ</button>
+          </div>
+        </div>
+        <div class="alert" id="adminAlert"></div>
+      </div>
+    </section>
+
+    <footer>
+      DocTimestamp DApp · Đồ án Blockchain &amp; Ứng dụng · Sinh viên: Nguyễn Hữu Bằng
+    </footer>
+  </div>
+
+  <script>
+    const SEPOLIA_CHAIN_ID = 11155111n;
+    const ABI = [
+      "function owner() view returns (address)",
+      "function registrationFee() view returns (uint256)",
+      "function MAX_REGISTRATION_FEE() view returns (uint256)",
+      "function totalDocumentsRegistered() view returns (uint256)",
+      "function registerDocument(bytes32 documentHash, string title, string authors, string metadataURI) payable",
+      "function updateMetadataURI(bytes32 documentHash, string newMetadataURI)",
+      "function revokeRecord(bytes32 documentHash, string reason)",
+      "function setFee(uint256 newFee)",
+      "function withdrawFees(address payable recipient)",
+      "function verifyDocument(bytes32 documentHash) view returns (bool exists, address owner, uint256 timestamp, uint256 blockNumber, string title, string authors, string metadataURI, bool isRevoked, string revokeReason)",
+      "function getDocumentsByOwner(address owner) view returns (bytes32[])",
+      "error InsufficientFee(uint256 requiredFee, uint256 sentFee)",
+      "error InvalidDocumentHash()",
+      "error HashAlreadyExists(bytes32 documentHash, uint256 existingTimestamp)",
+      "error DocumentNotFound()",
+      "error NotDocumentOwner()",
+      "error DocumentIsRevoked()",
+      "error AlreadyRevoked()",
+      "error InvalidRecipient()",
+      "error ZeroBalance()",
+      "error WithdrawFailed()",
+      "error FeeExceedsLimit(uint256 attemptedFee, uint256 maxLimit)",
+      "error RefundFailed()"
+    ];
+
+    const STORAGE_KEY = "doc_timestamp_contract_address";
+    let readProvider = null, signer = null, readContract = null, writeContract = null;
+    let userAddress = null, currentFeeWei = 0n;
+
+    function formatTxError(err) {
+      const code = err?.code || err?.info?.error?.code;
+      const msg = `${err?.shortMessage || ""} ${err?.message || ""}`;
+      if (code === "ACTION_REJECTED" || code === 4001) return "Bạn đã từ chối ký giao dịch trên MetaMask.";
+      if (msg.includes("HashAlreadyExists")) return "Tài liệu (mã băm SHA-256) này đã được đăng ký trước đó.";
+      if (msg.includes("InsufficientFee")) return "Số ETH gửi kèm chưa đủ phí đăng ký hiện tại.";
+      if (msg.includes("NotDocumentOwner")) return "Chỉ chủ sở hữu tài liệu mới có quyền cập nhật metadata.";
+      if (msg.includes("DocumentIsRevoked")) return "Tài liệu đã bị thu hồi nên không thể cập nhật.";
+      if (msg.includes("AlreadyRevoked")) return "Tài liệu này đã bị thu hồi trước đó.";
+      if (msg.includes("FeeExceedsLimit")) return "Mức phí vượt quá giới hạn tối đa (0.05 ETH).";
+      if (msg.includes("ZeroBalance")) return "Số dư hợp đồng hiện bằng 0, chưa có quỹ để rút.";
+      if (msg.includes("DocumentNotFound")) return "Không tìm thấy tài liệu trên hợp đồng.";
+      return err?.shortMessage || err?.message || "Giao dịch thất bại.";
+    }
+
+    const $ = (id) => document.getElementById(id);
+
+    function showAlert(id, msg, type = "info") {
+      const el = $(id);
+      el.className = `alert show ${type}`;
+      el.innerHTML = msg;
+    }
+
+    function shortAddr(addr) {
+      return addr ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : "—";
+    }
+
+    async function sha256File(file) {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", buf);
+      return "0x" + Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function bindDropzone(dropId, fileId, labelId, hashInputId) {
+      const drop = $(dropId), fileInput = $(fileId), label = $(labelId), hashInput = $(hashInputId);
+      const handleFile = async (file) => {
+        if (!file) return;
+        label.textContent = `Đang băm SHA-256: ${file.name}...`;
+        try {
+          const hash = await sha256File(file);
+          hashInput.value = hash;
+          label.textContent = `✅ ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        } catch (err) {
+          label.textContent = `❌ Không thể đọc file: ${err.message}`;
+        }
+      };
+      fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+      drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
+      drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+      drop.addEventListener("drop", (e) => {
+        e.preventDefault();
+        drop.classList.remove("drag");
+        handleFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    function getSavedAddress() {
+      return localStorage.getItem(STORAGE_KEY) || "";
+    }
+
+    async function initContract() {
+      const addr = getSavedAddress();
+      $("contractAddressInput").value = addr;
+      $("statAddr").textContent = addr ? shortAddr(addr) : "Chưa cấu hình";
+      if (!readProvider || !addr || !ethers.isAddress(addr)) return;
+
+      readContract = new ethers.Contract(addr, ABI, readProvider);
+      writeContract = signer ? new ethers.Contract(addr, ABI, signer) : null;
+      try {
+        const [total, fee, contractOwner] = await Promise.all([
+          readContract.totalDocumentsRegistered(),
+          readContract.registrationFee(),
+          readContract.owner()
+        ]);
+        currentFeeWei = fee;
+        $("statTotal").textContent = total.toString();
+        $("statFee").textContent = `${ethers.formatEther(fee)} ETH`;
+        if (userAddress) {
+          $("statRole").textContent = contractOwner.toLowerCase() === userAddress.toLowerCase() ? "Admin (Owner)" : "Tác giả";
+        }
+      } catch (err) {
+        $("statTotal").textContent = "Err";
+        showAlert("cfgAlert", `Không đọc được hợp đồng ở mạng hiện tại: ${formatTxError(err)}`, "err");
+      }
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        alert("Vui lòng cài đặt tiện ích ví MetaMask trên trình duyệt.");
+        return;
+      }
+      try {
+        readProvider = new ethers.BrowserProvider(window.ethereum);
+        await readProvider.send("eth_requestAccounts", []);
+        const net = await readProvider.getNetwork();
+        if (net.chainId !== SEPOLIA_CHAIN_ID) {
+          showAlert("regAlert", `Sai mạng! Vui lòng chuyển MetaMask sang mạng <b>Sepolia Testnet</b> (chainId 11155111).`, "err");
+          $("netText").textContent = `Sai mạng (${net.chainId})`;
+          $("netDot").classList.remove("ok");
+          return;
+        }
+        signer = await readProvider.getSigner();
+        userAddress = await signer.getAddress();
+
+        $("connectBtn").textContent = shortAddr(userAddress);
+        $("netDot").classList.add("ok");
+        $("netText").textContent = "Sepolia";
+        $("ownerLookup").value = userAddress;
+        $("withdrawTo").value = userAddress;
+
+        await initContract();
+      } catch (err) {
+        showAlert("regAlert", `Kết nối ví thất bại: ${formatTxError(err)}`, "err");
+      }
+    }
+
+    function ensureReady() {
+      if (!signer || !writeContract) {
+        throw new Error("Vui lòng nhấn 'Kết nối MetaMask' (mạng Sepolia) và cấu hình Contract Address ở Tab 3 trước.");
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        $("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    bindDropzone("regDrop", "regFile", "regFileLabel", "regHash");
+    bindDropzone("verDrop", "verFile", "verFileLabel", "verHash");
+    $("connectBtn").addEventListener("click", connectWallet);
+
+    $("btnSaveContract").addEventListener("click", async () => {
+      const addr = $("contractAddressInput").value.trim();
+      if (!ethers.isAddress(addr)) {
+        showAlert("cfgAlert", "Địa chỉ hợp đồng không hợp lệ.", "err");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, addr);
+      showAlert("cfgAlert", `Đã lưu hợp đồng: <code>${addr}</code>`, "ok");
+      await initContract();
+    });
+
+    $("btnRegister").addEventListener("click", async () => {
+      try {
+        ensureReady();
+        const hash = $("regHash").value.trim();
+        const title = $("regTitle").value.trim();
+        const authors = $("regAuthors").value.trim();
+        const meta = $("regMeta").value.trim();
+        if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error("Mã băm phải là hex 32 bytes (0x + 64 ký tự).");
+        if (!title || !authors) throw new Error("Vui lòng nhập đầy đủ Tiêu đề và Tác giả.");
+
+        showAlert("regAlert", "Đang chờ xác nhận giao dịch trên MetaMask...", "info");
+        const tx = await writeContract.registerDocument(hash, title, authors, meta, { value: currentFeeWei });
+        showAlert("regAlert", `Đã gửi giao dịch: <code>${tx.hash}</code>. Đang chờ xác nhận khối...`, "info");
+        await tx.wait();
+        showAlert("regAlert", `✅ Đăng ký thành công! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+        await initContract();
+      } catch (err) {
+        showAlert("regAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    });
+
+    async function doVerify(hash) {
+      try {
+        if (!readContract) throw new Error("Vui lòng kết nối ví và cấu hình Contract Address ở Tab 3.");
+        if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error("Mã băm không hợp lệ.");
+
+        const res = await readContract.verifyDocument(hash);
+        const [exists, owner, ts, blockNum, title, authors, meta, isRevoked, revokeReason] = res;
+        if (!exists) {
+          $("verResult").innerHTML = `<div class="result-box"><div class="kv"><span>Trạng thái</span><span><span class="badge-status" style="background:rgba(148,163,184,0.2);color:#cbd5e1;">Chưa tồn tại</span></span></div></div>`;
+          showAlert("verAlert", "Chưa tìm thấy tài liệu này trên Blockchain.", "info");
+          return;
+        }
+        $("verAlert").className = "alert";
+        const dateStr = new Date(Number(ts) * 1000).toLocaleString("vi-VN");
+        const statusBadge = isRevoked
+          ? `<span class="badge-status badge-revoked">Đã thu hồi</span>`
+          : `<span class="badge-status badge-valid">Hợp lệ</span>`;
+        const reasonRow = isRevoked
+          ? `<div class="kv"><span>Lý do thu hồi</span><span>${revokeReason || "Không ghi rõ"}</span></div>`
+          : "";
+        $("verResult").innerHTML = `
+          <div class="result-box">
+            <div class="kv"><span>Trạng thái</span><span>${statusBadge}</span></div>
+            ${reasonRow}
+            <div class="kv"><span>Tiêu đề</span><span>${title}</span></div>
+            <div class="kv"><span>Tác giả</span><span>${authors}</span></div>
+            <div class="kv"><span>Ví chủ sở hữu</span><span>${owner}</span></div>
+            <div class="kv"><span>Thời điểm đóng dấu</span><span>${dateStr}</span></div>
+            <div class="kv"><span>Số khối (Block)</span><span>#${blockNum.toString()}</span></div>
+            <div class="kv"><span>Metadata URI</span><span>${meta || "—"}</span></div>
+          </div>`;
+      } catch (err) {
+        $("verResult").innerHTML = "";
+        showAlert("verAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    }
+
+    $("btnVerify").addEventListener("click", () => doVerify($("verHash").value.trim()));
+
+    $("btnLookupOwner").addEventListener("click", async () => {
+      const box = $("ownerListResult");
+      try {
+        if (!readContract) throw new Error("Vui lòng kết nối ví và cấu hình Contract Address ở Tab 3.");
+        const addr = $("ownerLookup").value.trim();
+        if (!ethers.isAddress(addr)) throw new Error("Địa chỉ ví không hợp lệ.");
+        const hashes = await readContract.getDocumentsByOwner(addr);
+        if (!hashes.length) {
+          box.innerHTML = `<div class="alert show info">Địa chỉ này chưa đăng ký tài liệu nào.</div>`;
+          return;
+        }
+        box.innerHTML = `<div class="hash-list">` + hashes.map(h =>
+          `<div class="hash-item"><span>${h}</span><button class="btn btn-outline btn-sm" onclick="document.getElementById('verHash').value='${h}';document.getElementById('btnVerify').click();">Xem</button></div>`
+        ).join("") + `</div>`;
+      } catch (err) {
+        box.innerHTML = `<div class="alert show err">❌ ${formatTxError(err)}</div>`;
+      }
+    });
+
+    $("btnUpdateMeta").addEventListener("click", async () => {
+      try {
+        ensureReady();
+        const tx = await writeContract.updateMetadataURI($("updHash").value.trim(), $("updMeta").value.trim());
+        await tx.wait();
+        showAlert("updAlert", `✅ Đã cập nhật metadata! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+      } catch (err) {
+        showAlert("updAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    });
+
+    $("btnRevoke").addEventListener("click", async () => {
+      try {
+        ensureReady();
+        const tx = await writeContract.revokeRecord($("revHash").value.trim(), $("revReason").value.trim() || "Vi phạm quy định");
+        await tx.wait();
+        showAlert("adminAlert", `✅ Đã thu hồi tài liệu! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+      } catch (err) {
+        showAlert("adminAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    });
+
+    $("btnSetFee").addEventListener("click", async () => {
+      try {
+        ensureReady();
+        const wei = ethers.parseEther($("newFeeInput").value.trim());
+        const tx = await writeContract.setFee(wei);
+        await tx.wait();
+        showAlert("adminAlert", `✅ Đã cập nhật phí! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+        await initContract();
+      } catch (err) {
+        showAlert("adminAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    });
+
+    $("btnWithdraw").addEventListener("click", async () => {
+      try {
+        ensureReady();
+        const tx = await writeContract.withdrawFees($("withdrawTo").value.trim());
+        await tx.wait();
+        showAlert("adminAlert", `✅ Đã rút quỹ thành công! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+      } catch (err) {
+        showAlert("adminAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    });
+
+    // Init saved contract address on load
+    const saved = getSavedAddress();
+    if (saved) {
+      $("contractAddressInput").value = saved;
+      $("statAddr").textContent = shortAddr(saved);
+    }
+
+    if (window.ethereum) {
+      window.ethereum.on("accountsChanged", () => window.location.reload());
+      window.ethereum.on("chainChanged", () => window.location.reload());
+    }
+  </script>
+</body>
+</html>
