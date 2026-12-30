@@ -395,8 +395,30 @@
           <input type="text" id="regMeta" placeholder="VD: ipfs://Qm... hoặc https://...">
         </div>
 
-        <button class="btn btn-block" id="btnRegister">Ký số &amp; Đăng ký Timestamp</button>
+        <div class="grid-2">
+          <div class="field">
+            <label>Ví đồng tác giả (tùy chọn, cách nhau bởi dấu phẩy)</label>
+            <input type="text" id="regCoAuthors" class="mono" placeholder="0xabc..., 0xdef...">
+          </div>
+          <div class="field">
+            <label>Mã băm bản gốc nếu đăng ký phiên bản mới (v2, v3...)</label>
+            <input type="text" id="regParentHash" class="mono" placeholder="Để trống nếu là bản gốc v1">
+          </div>
+        </div>
+
+        <button class="btn btn-block" id="btnRegister">Ký số, Đăng ký &amp; Mint NFT Chứng chỉ</button>
         <div class="alert" id="regAlert"></div>
+      </div>
+
+      <div class="card">
+        <h2>Xác nhận Đồng tác giả (Co-Author Verification)</h2>
+        <p class="desc">Nếu ví bạn được tác giả chính mời vào tài liệu, hãy ký xác nhận on-chain (`confirmCoAuthorship`) để chống mạo danh.</p>
+        <div class="field">
+          <label>Mã băm tài liệu được mời</label>
+          <input type="text" id="coHash" class="mono" placeholder="0x...">
+        </div>
+        <button class="btn btn-outline" id="btnConfirmCo">Ký xác nhận tôi là đồng tác giả</button>
+        <div class="alert" id="coAlert"></div>
       </div>
 
       <div class="card">
@@ -509,13 +531,18 @@
       "function registrationFee() view returns (uint256)",
       "function MAX_REGISTRATION_FEE() view returns (uint256)",
       "function totalDocumentsRegistered() view returns (uint256)",
-      "function registerDocument(bytes32 documentHash, string title, string authors, string metadataURI) payable",
+      "function registerDocument(bytes32 documentHash, string title, string authors, string metadataURI, address[] coAuthors) payable",
+      "function registerNewVersion(bytes32 parentHash, bytes32 newDocumentHash, string title, string authors, string metadataURI, address[] coAuthors) payable",
+      "function confirmCoAuthorship(bytes32 documentHash)",
       "function updateMetadataURI(bytes32 documentHash, string newMetadataURI)",
       "function revokeRecord(bytes32 documentHash, string reason)",
       "function setFee(uint256 newFee)",
       "function withdrawFees(address payable recipient)",
-      "function verifyDocument(bytes32 documentHash) view returns (bool exists, address owner, uint256 timestamp, uint256 blockNumber, string title, string authors, string metadataURI, bool isRevoked, string revokeReason)",
+      "function verifyDocument(bytes32 documentHash) view returns (bool exists, address owner, uint256 timestamp, uint256 blockNumber, string title, string authors, string metadataURI, bool isRevoked, string revokeReason, uint256 version, uint256 tokenId, bytes32 rootHash)",
       "function getDocumentsByOwner(address owner) view returns (bytes32[])",
+      "function getVersionHistory(bytes32 documentHash) view returns (bytes32[])",
+      "function getCoAuthors(bytes32 documentHash) view returns (address[] addrs, bool[] confirmed)",
+      "function tokenURI(uint256 tokenId) view returns (string)",
       "error InsufficientFee(uint256 requiredFee, uint256 sentFee)",
       "error InvalidDocumentHash()",
       "error HashAlreadyExists(bytes32 documentHash, uint256 existingTimestamp)",
@@ -527,7 +554,10 @@
       "error ZeroBalance()",
       "error WithdrawFailed()",
       "error FeeExceedsLimit(uint256 attemptedFee, uint256 maxLimit)",
-      "error RefundFailed()"
+      "error RefundFailed()",
+      "error NotCoAuthor()",
+      "error AlreadyConfirmed()",
+      "error InvalidParent()"
     ];
 
     const STORAGE_KEY = "doc_timestamp_contract_address";
@@ -546,6 +576,9 @@
       if (msg.includes("FeeExceedsLimit")) return "Mức phí vượt quá giới hạn tối đa (0.05 ETH).";
       if (msg.includes("ZeroBalance")) return "Số dư hợp đồng hiện bằng 0, chưa có quỹ để rút.";
       if (msg.includes("DocumentNotFound")) return "Không tìm thấy tài liệu trên hợp đồng.";
+      if (msg.includes("NotCoAuthor")) return "Ví của bạn không nằm trong danh sách đồng tác giả của tài liệu này.";
+      if (msg.includes("AlreadyConfirmed")) return "Ví của bạn đã xác nhận đồng tác giả trước đó rồi.";
+      if (msg.includes("InvalidParent")) return "Mã băm bản gốc (parentHash) không tồn tại trên hệ thống.";
       return err?.shortMessage || err?.message || "Giao dịch thất bại.";
     }
 
@@ -688,17 +721,40 @@
         const title = $("regTitle").value.trim();
         const authors = $("regAuthors").value.trim();
         const meta = $("regMeta").value.trim();
+        const parentHash = $("regParentHash").value.trim();
+        const coRaw = $("regCoAuthors").value.trim();
+        const coAuthors = coRaw
+          ? coRaw.split(",").map(s => s.trim()).filter(s => ethers.isAddress(s))
+          : [];
+
         if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error("Mã băm phải là hex 32 bytes (0x + 64 ký tự).");
         if (!title || !authors) throw new Error("Vui lòng nhập đầy đủ Tiêu đề và Tác giả.");
+        if (parentHash && !/^0x[0-9a-fA-F]{64}$/.test(parentHash)) throw new Error("parentHash không đúng định dạng bytes32.");
 
         showAlert("regAlert", "Đang chờ xác nhận giao dịch trên MetaMask...", "info");
-        const tx = await writeContract.registerDocument(hash, title, authors, meta, { value: currentFeeWei });
+        const tx = parentHash
+          ? await writeContract.registerNewVersion(parentHash, hash, title, authors, meta, coAuthors, { value: currentFeeWei })
+          : await writeContract.registerDocument(hash, title, authors, meta, coAuthors, { value: currentFeeWei });
         showAlert("regAlert", `Đã gửi giao dịch: <code>${tx.hash}</code>. Đang chờ xác nhận khối...`, "info");
         await tx.wait();
-        showAlert("regAlert", `✅ Đăng ký thành công! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+        const label = parentHash ? "phiên bản mới" : "tài liệu gốc (v1)";
+        showAlert("regAlert", `✅ Đăng ký ${label} & Mint NFT thành công! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
         await initContract();
       } catch (err) {
         showAlert("regAlert", `❌ ${formatTxError(err)}`, "err");
+      }
+    });
+
+    $("btnConfirmCo").addEventListener("click", async () => {
+      try {
+        ensureReady();
+        const hash = $("coHash").value.trim();
+        if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error("Mã băm không hợp lệ.");
+        const tx = await writeContract.confirmCoAuthorship(hash);
+        await tx.wait();
+        showAlert("coAlert", `✅ Đã ký xác nhận đồng tác giả! Tx: <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">${shortAddr(tx.hash)}</a>`, "ok");
+      } catch (err) {
+        showAlert("coAlert", `❌ ${formatTxError(err)}`, "err");
       }
     });
 
@@ -707,8 +763,12 @@
         if (!readContract) throw new Error("Vui lòng kết nối ví và cấu hình Contract Address ở Tab 3.");
         if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error("Mã băm không hợp lệ.");
 
-        const res = await readContract.verifyDocument(hash);
-        const [exists, owner, ts, blockNum, title, authors, meta, isRevoked, revokeReason] = res;
+        const [res, versions, coRes] = await Promise.all([
+          readContract.verifyDocument(hash),
+          readContract.getVersionHistory(hash),
+          readContract.getCoAuthors(hash)
+        ]);
+        const [exists, owner, ts, blockNum, title, authors, meta, isRevoked, revokeReason, version, tokenId] = res;
         if (!exists) {
           $("verResult").innerHTML = `<div class="result-box"><div class="kv"><span>Trạng thái</span><span><span class="badge-status" style="background:rgba(148,163,184,0.2);color:#cbd5e1;">Chưa tồn tại</span></span></div></div>`;
           showAlert("verAlert", "Chưa tìm thấy tài liệu này trên Blockchain.", "info");
@@ -722,16 +782,32 @@
         const reasonRow = isRevoked
           ? `<div class="kv"><span>Lý do thu hồi</span><span>${revokeReason || "Không ghi rõ"}</span></div>`
           : "";
+
+        const [coAddrs, coFlags] = coRes;
+        const coHtml = coAddrs.length
+          ? coAddrs.map((a, i) => `<div>${shortAddr(a)} ${coFlags[i] ? '<span class="badge-status badge-valid">Đã xác nhận</span>' : '<span class="badge-status" style="background:rgba(245,158,11,0.2);color:#fbbf24;">Chờ xác nhận</span>'}</div>`).join("")
+          : "Không có";
+
+        const verHtml = versions.length > 1
+          ? `<div class="hash-list">` + versions.map((vh, idx) =>
+              `<div class="hash-item"><span>v${idx + 1}: ${shortAddr(vh)}</span><button class="btn btn-outline btn-sm" onclick="document.getElementById('verHash').value='${vh}';document.getElementById('btnVerify').click();">Xem</button></div>`
+            ).join("") + `</div>`
+          : `v${version.toString()} (Bản gốc)`;
+
         $("verResult").innerHTML = `
           <div class="result-box">
             <div class="kv"><span>Trạng thái</span><span>${statusBadge}</span></div>
+            <div class="kv"><span>NFT Chứng chỉ (ERC-721)</span><span>DTPC #${tokenId.toString()}</span></div>
+            <div class="kv"><span>Phiên bản</span><span>v${version.toString()}</span></div>
             ${reasonRow}
             <div class="kv"><span>Tiêu đề</span><span>${title}</span></div>
             <div class="kv"><span>Tác giả</span><span>${authors}</span></div>
             <div class="kv"><span>Ví chủ sở hữu</span><span>${owner}</span></div>
+            <div class="kv"><span>Đồng tác giả</span><span>${coHtml}</span></div>
             <div class="kv"><span>Thời điểm đóng dấu</span><span>${dateStr}</span></div>
             <div class="kv"><span>Số khối (Block)</span><span>#${blockNum.toString()}</span></div>
             <div class="kv"><span>Metadata URI</span><span>${meta || "—"}</span></div>
+            <div class="kv"><span>Lịch sử phiên bản</span><span>${verHtml}</span></div>
           </div>`;
       } catch (err) {
         $("verResult").innerHTML = "";

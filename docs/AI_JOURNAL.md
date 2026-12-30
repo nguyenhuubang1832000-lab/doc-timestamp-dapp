@@ -10,17 +10,20 @@ Ghi nhận quá trình AI hỗ trợ và **sinh viên kiểm soát, rà soát, c
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-28 | Chọn tên đề tài và điền thông tin Google Sheet tránh trùng lặp | Mô hình kỹ thuật gần với đề tài văn bằng/chứng chỉ | Nhấn mạnh Proof of Existence (Timestamp), client-side SHA-256, chống trùng hash, hoàn tiền thừa | Hoàn tất |
 | 2026-12-29 | Tách riêng dự án sạch `doc-timestamp-dapp`, không lẫn file lab cũ | Cần repo độc lập và giao diện chạy tĩnh trên GitHub Pages | Khởi tạo repo git riêng tại `doc-timestamp-dapp`, tạo `DocTimestampRegistry.sol`, `index.html`, tài liệu | Hoàn tất |
-| 2026-12-29 | Rà soát triệt để & đồng bộ 100% giữa Contract và Web DApp | 1. Tên hàm chưa khớp spec (`updateMetadata` vs `updateMetadataURI`, `revokeDocument` vs `revokeRecord`, `setRegistrationFee` vs `setFee`).<br>2. `verifyDocument` chưa trả về `revokeReason` nên Tab 2 không hiện lý do thu hồi.<br>3. Cập nhật metadata đang đặt ở Tab 3 thay vì Tab 1.<br>4. Chưa tách `readContract` / `writeContract` và chưa chặn cứng mạng Sepolia. | 1. Chuẩn hóa tên hàm trong `DocTimestampRegistry.sol` và đồng bộ ABI trong `index.html`.<br>2. Bổ sung `revokeReason` vào `verifyDocument`.<br>3. Đưa form cập nhật metadata sang Tab 1.<br>4. Tách `readContract` (Provider) & `writeContract` (Signer), kiểm tra `chainId === 11155111n`, thêm hàm `formatTxError` thân thiện. | Hoàn tất (Sinh viên đã kiểm soát) |
+| 2026-12-29 | Rà soát triệt để & đồng bộ 100% giữa Contract và Web DApp | 1. Tên hàm chưa khớp spec.<br>2. `verifyDocument` chưa trả về `revokeReason`.<br>3. Cập nhật metadata đang đặt ở Tab 3.<br>4. Chưa tách `readContract` / `writeContract` và chặn mạng Sepolia. | Chuẩn hóa tên hàm, thêm `revokeReason`, chuyển form cập nhật sang Tab 1, tách Provider/Signer và kiểm tra `chainId === 11155111n`. | Hoàn tất |
+| 2026-12-30 | Nâng cấp v2.0 (Combo B) theo góp ý giảng viên (hợp đồng bản cũ quá đơn giản) | Cần thêm chiều sâu nghiệp vụ & tính sáng tạo hơn mức CRUD cơ bản | Nâng cấp `DocTimestampRegistry.sol` kế thừa thêm `ERC721` (tự mint NFT chứng chỉ `DTPC` kèm `tokenURI` Base64 on-chain), thêm quản lý phiên bản (`registerNewVersion` + `getVersionHistory`), thêm xác nhận đồng tác giả hai chiều (`confirmCoAuthorship` + `getCoAuthors`), đồng bộ toàn bộ `index.html`. | Hoàn tất (Sinh viên đã kiểm soát) |
 
 ---
 
-## 2. Bằng chứng triển khai thật trên Sepolia (Sinh viên điền sau khi deploy)
+## 2. Bằng chứng triển khai thật trên Sepolia
 
 - **Mạng:** Ethereum Sepolia Testnet (`chainId = 11155111`)
-- **Contract Address:** `0x... (dán sau khi deploy trên Remix)`
-- **Link GitHub Pages:** `https://<username>.github.io/<repo-moi>/`
-- **TxHash Deploy:** `0x...`
-- **TxHash Đăng ký tài liệu mẫu (`registerDocument`):** `0x...`
-- **TxHash Cập nhật metadata (`updateMetadataURI`):** `0x...`
+- **Contract Address v1.0 (bản cũ):** `0x5EE09AAd7fD5eDCA1E64AEDd071ef211AAFeCD2D`
+- **Contract Address v2.0 (Combo B — Versioning, Co-Authors, ERC-721 `DTPC`):** `0x... (cập nhật sau khi deploy trên Remix)`
+- **Link GitHub Pages:** `https://nguyenhuubang1832000-lab.github.io/doc-timestamp-dapp/`
+- **TxHash Deploy v2.0:** `0x...`
+- **TxHash Đăng ký tài liệu mẫu v1 (`registerDocument`):** `0x...`
+- **TxHash Xác nhận đồng tác giả (`confirmCoAuthorship`):** `0x...`
+- **TxHash Đăng ký phiên bản v2 (`registerNewVersion`):** `0x...`
 - **TxHash Thu hồi (`revokeRecord`):** `0x...`
 - **TxHash Rút quỹ (`withdrawFees`):** `0x...`

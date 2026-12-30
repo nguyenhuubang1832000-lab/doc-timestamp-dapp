@@ -1,7 +1,15 @@
 # DocTimestamp DApp
 
-> **Ứng dụng Blockchain trong chứng thực thời điểm tồn tại và quyền tác giả tài liệu**  
+> **Ứng dụng Blockchain trong chứng thực thời điểm tồn tại và quyền tác giả tài liệu (v2.0 — Combo B)**  
 > Đồ án cuối kỳ cá nhân môn **Blockchain và Ứng dụng** — Sinh viên: **Nguyễn Hữu Bằng**
+
+### Điểm nổi bật phiên bản v2.0
+- **Phân biệt phiên bản triển khai:**
+  - `v1.0` (Sepolia, bản cơ bản): `0x5EE09AAd7fD5eDCA1E64AEDd071ef211AAFeCD2D`
+  - `v2.0` (Combo B — Versioning, Co-Authors, ERC-721 `DTPC`): cập nhật địa chỉ sau khi deploy trên Remix.
+- **Quản lý phiên bản tài liệu (`v1 → v2 → v3`):** Đăng ký bản sửa đổi liên kết qua `parentHash` / `rootHash`, xem toàn bộ lịch sử tiến hóa của tài liệu.
+- **Đồng tác giả xác nhận hai chiều:** Tác giả chính mời ví đồng tác giả; chỉ khi từng ví tự ký `confirmCoAuthorship(docHash)` mới hiển thị **Đã xác nhận** on-chain.
+- **Chứng chỉ NFT ERC-721 tự động (`DTPC`):** Mỗi tài liệu đăng ký tự động mint 1 NFT chứng nhận kèm `tokenURI` Base64 JSON hoàn toàn on-chain. *(Lưu ý bảo mật: chuyển NFT không tự ghi đè `doc.owner` — quyền tác giả gốc.)*
 
 ---
 

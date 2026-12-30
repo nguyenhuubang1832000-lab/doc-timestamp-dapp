@@ -2,7 +2,8 @@
 
 - **Đề tài:** Ứng dụng Blockchain trong chứng thực thời điểm tồn tại và quyền tác giả tài liệu
 - **Sinh viên thực hiện:** Nguyễn Hữu Bằng
-- **Phạm vi:** Smart Contract `DocTimestampRegistry.sol` (Solidity `^0.8.20`) + Web DApp tĩnh (`index.html`) chạy trên GitHub Pages, mạng thử nghiệm Ethereum **Sepolia**.
+- **Phạm vi:** Smart Contract `DocTimestampRegistry.sol` (v2.0 — Solidity `^0.8.20`, kế thừa `ERC721`, `Ownable`, `ReentrancyGuard`) + Web DApp tĩnh (`index.html`) chạy trên GitHub Pages, mạng thử nghiệm Ethereum **Sepolia**.
+- **Tính năng nâng cao (Combo B):** Quản lý phiên bản (`registerNewVersion`, `getVersionHistory`), Xác nhận đồng tác giả hai chiều (`confirmCoAuthorship`, `getCoAuthors`), Chứng chỉ NFT ERC-721 (`DTPC`) kèm `tokenURI` Base64 JSON on-chain.
 
 ---
 
@@ -40,5 +41,10 @@ Trong môi trường học thuật và sáng tạo nội dung, việc chứng mi
 
 ## 6. Môi trường triển khai & Giới hạn
 - **Mạng:** Ethereum Sepolia Testnet (`chainId = 11155111`).
+- **Contract Address:**
+  - `v1.0` (đã deploy): `0x5EE09AAd7fD5eDCA1E64AEDd071ef211AAFeCD2D`
+  - `v2.0` (Combo B — đang chuẩn bị deploy): cập nhật sau khi deploy trên Remix.
 - **Frontend:** Thuần tĩnh (`./index.html`), triển khai trên GitHub Pages (`main` / `root`), kết nối MetaMask qua Ethers.js v6.
-- **Giới hạn:** Không lưu trữ file gốc trên chuỗi; phí và địa chỉ hợp đồng chỉ phục vụ demo học thuật trên testnet.
+- **Giới hạn bảo mật:**
+  - Không lưu trữ file gốc trên chuỗi; phí và địa chỉ hợp đồng chỉ phục vụ demo học thuật trên testnet.
+  - **Chuyển nhượng NFT ERC-721 (`DTPC`) không tự động ghi đè `doc.owner` (quyền tác giả gốc):** quyền cập nhật metadata/tạo phiên bản mới vẫn gắn cố định với ví tác giả đăng ký ban đầu để tránh mất quyền kiểm soát tài liệu gốc.
