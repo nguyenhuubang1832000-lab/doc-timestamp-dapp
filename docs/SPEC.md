@@ -43,7 +43,7 @@ Trong môi trường học thuật và sáng tạo nội dung, việc chứng mi
 - **Mạng:** Ethereum Sepolia Testnet (`chainId = 11155111`).
 - **Contract Address:**
   - `v1.0` (đã deploy): `0x5EE09AAd7fD5eDCA1E64AEDd071ef211AAFeCD2D`
-  - `v2.0` (Combo B — đang chuẩn bị deploy): cập nhật sau khi deploy trên Remix.
+  - `v2.0` (Combo B — đã deploy Sepolia): **`0x7985B6Fa3d99211FeD58f79807e3a9939286041b`** (Solidity `0.8.26`, EVM `cancun`, Optimizer `200 runs`, Via IR, phí `0.001 ETH`).
 - **Frontend:** Thuần tĩnh (`./index.html`), triển khai trên GitHub Pages (`main` / `root`), kết nối MetaMask qua Ethers.js v6.
 - **Giới hạn bảo mật:**
   - Không lưu trữ file gốc trên chuỗi; phí và địa chỉ hợp đồng chỉ phục vụ demo học thuật trên testnet.

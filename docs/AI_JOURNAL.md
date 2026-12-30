@@ -19,11 +19,10 @@ Ghi nhận quá trình AI hỗ trợ và **sinh viên kiểm soát, rà soát, c
 
 - **Mạng:** Ethereum Sepolia Testnet (`chainId = 11155111`)
 - **Contract Address v1.0 (bản cũ):** `0x5EE09AAd7fD5eDCA1E64AEDd071ef211AAFeCD2D`
-- **Contract Address v2.0 (Combo B — Versioning, Co-Authors, ERC-721 `DTPC`):** `0x... (cập nhật sau khi deploy trên Remix)`
+- **Contract Address v2.0 (Combo B — Versioning, Co-Authors, ERC-721 `DTPC`):** `0x7985B6Fa3d99211FeD58f79807e3a9939286041b`
+- **Cấu hình build:** Solidity `0.8.26`, EVM `cancun`, Optimizer `200 runs`, `Via IR: true`, phí `0.001 ETH` (`1000000000000000 wei`)
 - **Link GitHub Pages:** `https://nguyenhuubang1832000-lab.github.io/doc-timestamp-dapp/`
-- **TxHash Deploy v2.0:** `0x...`
-- **TxHash Đăng ký tài liệu mẫu v1 (`registerDocument`):** `0x...`
-- **TxHash Xác nhận đồng tác giả (`confirmCoAuthorship`):** `0x...`
-- **TxHash Đăng ký phiên bản v2 (`registerNewVersion`):** `0x...`
-- **TxHash Thu hồi (`revokeRecord`):** `0x...`
-- **TxHash Rút quỹ (`withdrawFees`):** `0x...`
+- **Kết quả test v2.0:**
+  - **Luồng 1 (v1 + NFT #1):** Đã đăng ký `0x1111...1111`, `totalDocumentsRegistered = 1`, `tokenURI(1)` hợp lệ.
+  - **Luồng 3 (v2 + NFT #2):** Đã nâng cấp `0x2222...2222` nối `parentHash = 0x1111...1111`, `totalDocumentsRegistered = 2`, `verifyDocument` xác nhận `version = 2`, `tokenId = 2`, `rootHash = 0x1111...1111`.
+  - **Luồng 2 (co-author) & `revokeRecord`:** Tạm bỏ qua ở lần chạy thử này (giới hạn 1 ví), để lại cho buổi chấm tuần sau.

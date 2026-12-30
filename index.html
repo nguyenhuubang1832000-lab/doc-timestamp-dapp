@@ -561,6 +561,7 @@
     ];
 
     const STORAGE_KEY = "doc_timestamp_contract_address";
+    const DEFAULT_CONTRACT_ADDRESS = "0x7985B6Fa3d99211FeD58f79807e3a9939286041b";
     let readProvider = null, signer = null, readContract = null, writeContract = null;
     let userAddress = null, currentFeeWei = 0n;
 
@@ -624,7 +625,7 @@
     }
 
     function getSavedAddress() {
-      return localStorage.getItem(STORAGE_KEY) || "";
+      return localStorage.getItem(STORAGE_KEY) || DEFAULT_CONTRACT_ADDRESS;
     }
 
     async function initContract() {

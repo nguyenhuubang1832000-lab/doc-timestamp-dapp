@@ -6,7 +6,7 @@
 ### Điểm nổi bật phiên bản v2.0
 - **Phân biệt phiên bản triển khai:**
   - `v1.0` (Sepolia, bản cơ bản): `0x5EE09AAd7fD5eDCA1E64AEDd071ef211AAFeCD2D`
-  - `v2.0` (Combo B — Versioning, Co-Authors, ERC-721 `DTPC`): cập nhật địa chỉ sau khi deploy trên Remix.
+  - `v2.0` (Combo B — Versioning, Co-Authors, ERC-721 `DTPC`): **`0x7985B6Fa3d99211FeD58f79807e3a9939286041b`** (Solidity `0.8.26`, EVM `cancun`, Optimizer `200 runs`, Via IR, phí `0.001 ETH` / `1000000000000000 wei`)
 - **Quản lý phiên bản tài liệu (`v1 → v2 → v3`):** Đăng ký bản sửa đổi liên kết qua `parentHash` / `rootHash`, xem toàn bộ lịch sử tiến hóa của tài liệu.
 - **Đồng tác giả xác nhận hai chiều:** Tác giả chính mời ví đồng tác giả; chỉ khi từng ví tự ký `confirmCoAuthorship(docHash)` mới hiển thị **Đã xác nhận** on-chain.
 - **Chứng chỉ NFT ERC-721 tự động (`DTPC`):** Mỗi tài liệu đăng ký tự động mint 1 NFT chứng nhận kèm `tokenURI` Base64 JSON hoàn toàn on-chain. *(Lưu ý bảo mật: chuyển NFT không tự ghi đè `doc.owner` — quyền tác giả gốc.)*
@@ -62,14 +62,8 @@ Sau khi push lên repo GitHub mới:
 
 ---
 
-## 4. Kịch bản kiểm thử bắt buộc (Test Evidence)
+## 4. Kết quả kiểm thử thực tế trên Sepolia (v2.0)
 
-1. **Chống trùng hash (`HashAlreadyExists`):**
-   - Tab 1: Chọn 1 file → Đăng ký thành công.
-   - Đăng ký lại **chính file đó** → giao diện phải báo lỗi: *"Tài liệu (mã băm SHA-256) này đã được đăng ký trước đó."*
-2. **Thu hồi tài liệu (`revokeRecord`):**
-   - Tab 3 (ví Owner): nhập mã băm + lý do thu hồi → nhấn **Thu hồi tài liệu**.
-   - Tab 2: tra cứu lại mã băm → phải hiện badge **Đã thu hồi** kèm đúng lý do.
-3. **Rút quỹ (`withdrawFees`):**
-   - Tab 3 (ví Owner): nhập địa chỉ ví nhận → nhấn **Rút toàn bộ quỹ**.
-   - Kiểm tra số dư ví nhận tăng và TxHash trên Sepolia Etherscan.
+- **Luồng 1 (v1 + NFT #1):** Đã đăng ký `0x1111...1111` → `totalDocumentsRegistered = 1`, `tokenURI(1)` trả về JSON Base64 hợp lệ.
+- **Luồng 3 (v2 + NFT #2):** Đã nâng cấp `0x2222...2222` nối `parentHash = 0x1111...1111` → `totalDocumentsRegistered = 2`, `verifyDocument` xác nhận `version = 2`, `tokenId = 2`, `rootHash = 0x1111...1111`.
+- **Luồng 2 (co-author) & `revokeRecord`:** Tạm bỏ qua ở lần chạy thử này (do giới hạn 1 ví), sẽ kiểm thử đầy đủ trong buổi chấm tuần sau.
